@@ -1,0 +1,129 @@
+package com.clara.ai
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.widget.Button
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import java.util.*
+
+class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+
+    private lateinit var tts: TextToSpeech
+    private lateinit var recognizer: SpeechRecognizer
+    private lateinit var txtResult: TextView
+    private lateinit var btnMic: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        txtResult = findViewById(R.id.txtResult)
+        btnMic = findViewById(R.id.btnMic)
+        tts = TextToSpeech(this, this)
+
+        btnMic.setOnClickListener {
+            startListening()
+        }
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            tts.language = Locale("bn", "BD")
+            speak("Hello, ami CLARA. Bolo ki korbo?")
+        }
+    }
+
+    private fun speak(text: String) {
+        txtResult.text = text
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
+    }
+
+    private fun startListening() {
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onResults(results: Bundle?) {
+                val data = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val kotha = data?.get(0) ?: ""
+                txtResult.text = "Tumi bolso: $kotha"
+                kajKor(kotha.lowercase())
+            }
+            override fun onReadyForSpeech(p: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(p: Float) {}
+            override fun onBufferReceived(p: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onError(p: Int) { speak("Abar bolo, sunte pai nai") }
+            override fun onPartialResults(p: Bundle?) {}
+            override fun onEvent(a: Int, b: Bundle?) {}
+        })
+        recognizer.startListening(intent)
+    }
+
+    private fun kajKor(kotha: String) {
+        when {
+            kotha.contains("kemon acho") || kotha.contains("hello") || kotha.contains("hi") -> {
+                speak("Ami valo achi, tumi kemon acho?")
+            }
+            kotha.contains("weather") || kotha.contains("abohawa") -> {
+                speak("Ajker weather dekhte Google khultesi")
+                openSearch("Dhaka weather today")
+            }
+            kotha.contains("whatsapp") -> {
+                speak("WhatsApp khultesi")
+                openApp("com.whatsapp")
+            }
+            kotha.contains("facebook") -> {
+                speak("Facebook khultesi")
+                openApp("com.facebook.katana")
+            }
+            kotha.contains("youtube") -> {
+                speak("YouTube khultesi")
+                openApp("com.google.android.youtube")
+            }
+            kotha.contains("call") -> {
+                speak("Kake call dibo? Dialer khultesi")
+                val intent = Intent(Intent.ACTION_DIAL)
+                startActivity(intent)
+            }
+            kotha.contains("search") || kotha.contains("google") -> {
+                speak("Google e search kortesi")
+                openSearch(kotha)
+            }
+            kotha.contains("tomar nam") || kotha.contains("tumi ke") -> {
+                speak("Ami CLARA, tomar personal AI assistant")
+            }
+            else -> {
+                speak("Eita Google e khuje dekhchi")
+                openSearch(kotha)
+            }
+        }
+    }
+
+    private fun openApp(packageName: String) {
+        try {
+            val intent = packageManager.getLaunchIntentForPackage(packageName)
+            startActivity(intent)
+        } catch (e: Exception) {
+            speak("App ta pailam na, install kora nai mone hoy")
+        }
+    }
+
+    private fun openSearch(query: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$query"))
+        startActivity(intent)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        tts.shutdown()
+    }
+}
